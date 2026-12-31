@@ -599,6 +599,11 @@ private
     @next_month = @this_date >> 1
 
     @restrict_project = (params.key?(:prj) && params[:prj].to_i > 0) ? params[:prj].to_i : false
+    @with_subprojects = params[:with_subprojects].present?
+    @restrict_project_ids = [@restrict_project]
+    if @restrict_project && @with_subprojects
+      @restrict_project_ids = Project.find(@restrict_project).self_and_descendants.pluck(:id)
+    end
 
     @first_date = Date.new(@display_year, @display_month, @account_start_day)
     @last_date = (@first_date >> 1) - 1
@@ -609,7 +614,8 @@ private
 
     @link_params = {:controller=>"work_time", :id=>@project,
                     :year=>year, :month=>month, :day=>day,
-                    :user=>@this_uid, :prj=>@restrict_project}
+                    :user=>@this_uid, :prj=>@restrict_project,
+                    :with_subprojects=>(@with_subprojects ? 1 : nil)}
     @is_registerd_backlog = false
     begin
       Redmine::Plugin.find :redmine_backlogs
@@ -1128,7 +1134,7 @@ private
       next if issue.nil? # チケットが削除されていたらパス
       pid = issue.project_id
       # プロジェクト限定の対象でなければパス
-      next if @restrict_project && pid != @restrict_project
+      next if @restrict_project && !@restrict_project_ids.include?(pid)
 
       @total_cost += cost
       @member_cost[uid] += cost
@@ -1237,7 +1243,7 @@ private
         order("wt_project_orders.dsp_pos").
         all
     dsp_prjs.each do |prj|
-      next if @restrict_project && @restrict_project!=prj.id
+      next if @restrict_project && !@restrict_project_ids.include?(prj.id)
       make_pack_prj(@month_pack, prj, prj.dsp_pos)
       make_pack_prj(@day_pack, prj, prj.dsp_pos)
     end
@@ -1250,7 +1256,7 @@ private
         select("issues.*, user_issue_months.odr").
         all
     dsp_issues.each do |issue|
-      next if @restrict_project && @restrict_project!=issue.project.id
+      next if @restrict_project && !@restrict_project_ids.include?(issue.project.id)
       month_prj_pack = make_pack_prj(@month_pack, issue.project)
       make_pack_issue(month_prj_pack, issue, issue.odr)
       day_prj_pack = make_pack_prj(@day_pack, issue.project)
@@ -1265,7 +1271,7 @@ private
                {:uid => @this_uid, :day1 => @first_date, :day2 => @last_date}]).
         all
     hours.each do |hour|
-      next if @restrict_project && @restrict_project!=hour.project.id
+      next if @restrict_project && !@restrict_project_ids.include?(hour.project.id)
       work_time = hour.hours
       if hour.issue && hour.issue.visible? then
         # 表示項目に工数のプロジェクトがあるかチェック→なければ項目追加
@@ -1328,7 +1334,7 @@ private
                           {:u => @this_user, :t1 => t1, :t2 => t2}]).all
 
     issues.each do |issue|
-      next if @restrict_project && @restrict_project!=issue.project.id
+      next if @restrict_project && !@restrict_project_ids.include?(issue.project.id)
       next if !@this_user.allowed_to?(:log_time, issue.project)
       next if !issue.visible?
       prj_pack = make_pack_prj(@day_pack, issue.project)
@@ -1349,7 +1355,7 @@ private
                 )", {:u => @this_uid, :t2 => t2, :closed => false}]).
         all
     issues.each do |issue|
-      next if @restrict_project && @restrict_project!=issue.project.id
+      next if @restrict_project && !@restrict_project_ids.include?(issue.project.id)
       next if !@this_user.allowed_to?(:log_time, issue.project)
       next if !issue.visible?
       prj_pack = make_pack_prj(@day_pack, issue.project)

@@ -31,4 +31,12 @@ class WorkTimeShowTest < Redmine::IntegrationTest
     assert_select 'a.wt_iss_link[data-issue="1"]'
     assert_select 'a.wt_iss_link[data-issue="5"]', 0
   end
+
+  test "GET /work_time/show/:id with prj and with_subprojects should show time entries of the subprojects too" do
+    get '/work_time/show/1', params: {year: 2007, month: 3, day: 23, user: 2, prj: 1, with_subprojects: 1}
+    assert_response :success
+    assert_select 'a.wt_iss_link[data-issue="1"]'
+    assert_select 'a.wt_iss_link[data-issue="5"]'
+    assert_select 'input[name=with_subprojects][checked]'
+  end
 end
