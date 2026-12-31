@@ -1,0 +1,34 @@
+require File.expand_path('../../test_helper', __FILE__)
+
+class WorkTimeShowTest < Redmine::IntegrationTest
+  def setup
+    Project.find(1).enable_module!(:work_time)
+    Role.find(1).add_permission!(:view_work_time_tab)
+
+    # A time entry already exists: user=2, project=1, issue=1, spent_on=2007-03-23.
+    # Add a time entry for the tests: user=2, project=3, issue=5, spent_on=2007-03-20.
+    user = User.find(2)
+    TimeEntry.create!(project: Project.find(3),
+                      issue: Issue.find(5),
+                      user: user,
+                      author: user,
+                      activity: TimeEntryActivity.find(9),
+                      spent_on: '2007-03-20',
+                      hours: 1.5)
+    log_user(user.login, 'jsmith')
+  end
+
+  test "GET /work_time/show/:id should show time entries of all projects" do
+    get '/work_time/show/1', params: {year: 2007, month: 3, day: 23, user: 2}
+    assert_response :success
+    assert_select 'a.wt_iss_link[data-issue="1"]'
+    assert_select 'a.wt_iss_link[data-issue="5"]'
+  end
+
+  test "GET /work_time/show/:id with prj should show time entries of the project only" do
+    get '/work_time/show/1', params: {year: 2007, month: 3, day: 23, user: 2, prj: 1}
+    assert_response :success
+    assert_select 'a.wt_iss_link[data-issue="1"]'
+    assert_select 'a.wt_iss_link[data-issue="5"]', 0
+  end
+end
