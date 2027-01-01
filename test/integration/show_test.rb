@@ -40,6 +40,36 @@ class WorkTimeShowTest < Redmine::IntegrationTest
     assert_select 'input[name=with_subprojects][checked]'
   end
 
+  test "GET /work_time/show/:id should show issues created on the day of all projects" do
+    Issue.find(5).update_columns(author_id: 2, created_on: '2007-03-21 12:00:00')
+    get '/work_time/show/1', params: {year: 2007, month: 3, day: 21, user: 2}
+    assert_response :success
+    assert_select '#time_input_table a.wt_iss_link[data-issue="5"]'
+  end
+
+  test "GET /work_time/show/:id with prj should show issues created on the day of the project only" do
+    Issue.find(5).update_columns(author_id: 2, created_on: '2007-03-21 12:00:00')
+    # Issue 5 is in project 3, not in project 1.
+    get '/work_time/show/1', params: {year: 2007, month: 3, day: 21, user: 2, prj: 1}
+    assert_response :success
+    assert_select '#time_input_table a.wt_iss_link[data-issue="5"]', 0
+  end
+
+  test "GET /work_time/show/:id should show assigned issues of all projects" do
+    Issue.find(5).update_columns(assigned_to_id: 2, start_date: '2007-03-01')
+    get '/work_time/show/1', params: {year: 2007, month: 3, day: 23, user: 2}
+    assert_response :success
+    assert_select '#time_input_table a.wt_iss_link[data-issue="5"]'
+  end
+
+  test "GET /work_time/show/:id with prj should show assigned issues of the project only" do
+    Issue.find(5).update_columns(assigned_to_id: 2, start_date: '2007-03-01')
+    # Issue 5 is in project 3, not in project 1.
+    get '/work_time/show/1', params: {year: 2007, month: 3, day: 23, user: 2, prj: 1}
+    assert_response :success
+    assert_select '#time_input_table a.wt_iss_link[data-issue="5"]', 0
+  end
+
   test "GET /work_time/show/:id with default_current_project should show time entries of the current project only" do
     with_settings(plugin_redmine_work_time: {'default_current_project' => 'true'}) do
       # Issue 5 is in project 3, not in project 1.
