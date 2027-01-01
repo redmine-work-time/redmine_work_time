@@ -58,4 +58,25 @@ class WorkTimeShowTest < Redmine::IntegrationTest
       assert_select 'a.wt_iss_link[data-issue="5"]'
     end
   end
+
+  test "GET /work_time/show/:id with default_with_subprojects should show time entries of the subprojects too" do
+    with_settings(plugin_redmine_work_time: {'default_with_subprojects' => 'true'}) do
+      # Issue 5 is in project 3. Project 3 is a subproject of project 1.
+      get '/work_time/show/1', params: {year: 2007, month: 3, day: 23, user: 2, prj: 1}
+      assert_response :success
+      assert_select 'a.wt_iss_link[data-issue="1"]'
+      assert_select 'a.wt_iss_link[data-issue="5"]'
+      assert_select 'input[name=with_subprojects][checked]'
+    end
+  end
+
+  test "GET /work_time/show/:id with default_with_subprojects and with_subprojects=0 should show time entries of the project only" do
+    with_settings(plugin_redmine_work_time: {'default_with_subprojects' => 'true'}) do
+      get '/work_time/show/1', params: {year: 2007, month: 3, day: 23, user: 2, prj: 1, with_subprojects: 0}
+      assert_response :success
+      assert_select 'a.wt_iss_link[data-issue="1"]'
+      assert_select 'a.wt_iss_link[data-issue="5"]', 0
+      assert_select 'input[name=with_subprojects][checked]', 0
+    end
+  end
 end

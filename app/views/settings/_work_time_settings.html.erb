@@ -9,6 +9,10 @@
   <%= label_tag :settings_default_current_project, 'show only the current project by default' %>
   <%= check_box_tag 'settings[default_current_project]', true, @settings['default_current_project'] %>
 </p>
+<p>
+  <%= label_tag :settings_default_with_subprojects, 'include subprojects by default' %>
+  <%= check_box_tag 'settings[default_with_subprojects]', true, @settings['default_with_subprojects'] %>
+</p>
 
 <% (@settings['account_start_days'] || {}).each do |k,v| %>
     <%= hidden_field_tag "settings[account_start_days][#{k}]", v %>
