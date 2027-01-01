@@ -4,6 +4,13 @@
 <%= @message.html_safe %>
 <div class="contextual">
 <%= render :partial=>'select_project' %>
+<% if @restrict_project %>
+  <label style="margin-right: 1em;">
+    <%= check_box_tag 'with_subprojects', 1, @with_subprojects,
+                      :onchange=>"location.href='#{url_for(@link_params.merge(:with_subprojects=>(@with_subprojects ? nil : 1)))}'" %>
+    <%= l(:wt_with_subprojects) %>
+  </label>
+<% end %>
 <%if User.current.allowed_to?(:view_work_time_other_member, @project) then%>
   <%= render :partial=>'select_user', :locals=>{:link_params=>@link_params} %>
   <%= link_to(l(:wt_relay_total), @link_params.merge(:action=>"relay_total")) %>
