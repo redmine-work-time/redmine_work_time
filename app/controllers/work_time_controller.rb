@@ -598,7 +598,13 @@ private
     @last_month = @this_date << 1
     @next_month = @this_date >> 1
 
-    @restrict_project = (params.key?(:prj) && params[:prj].to_i > 0) ? params[:prj].to_i : false
+    if params.key?(:prj)
+      @restrict_project = params[:prj].to_i > 0 ? params[:prj].to_i : false
+    elsif @project && Setting.plugin_redmine_work_time['default_current_project']
+      @restrict_project = @project.id
+    else
+      @restrict_project = false
+    end
     @with_subprojects = params[:with_subprojects].present?
     @restrict_project_ids = [@restrict_project]
     if @restrict_project && @with_subprojects
