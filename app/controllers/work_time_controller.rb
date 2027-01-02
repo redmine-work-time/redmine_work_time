@@ -605,7 +605,11 @@ private
     else
       @restrict_project = false
     end
-    @with_subprojects = params[:with_subprojects].present?
+    if params.key?(:with_subprojects)
+      @with_subprojects = params[:with_subprojects] == "1"
+    else
+      @with_subprojects = Setting.plugin_redmine_work_time['default_with_subprojects'].present?
+    end
     @restrict_project_ids = [@restrict_project]
     if @restrict_project && @with_subprojects
       @restrict_project_ids = Project.find(@restrict_project).self_and_descendants.pluck(:id)
@@ -622,7 +626,7 @@ private
     @link_params = {:controller=>"work_time", :id=>@project,
                     :year=>year, :month=>month, :day=>day,
                     :user=>@this_uid, :prj=>@restrict_project,
-                    :with_subprojects=>(@with_subprojects ? 1 : nil)}
+                    :with_subprojects=>(@with_subprojects ? 1 : 0)}
     @is_registerd_backlog = false
     begin
       Redmine::Plugin.find :redmine_backlogs

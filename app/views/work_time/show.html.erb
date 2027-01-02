@@ -7,7 +7,7 @@
 <% if @restrict_project %>
   <label style="margin-right: 1em;">
     <%= check_box_tag 'with_subprojects', 1, @with_subprojects,
-                      :onchange=>"location.href='#{url_for(@link_params.merge(:with_subprojects=>(@with_subprojects ? nil : 1)))}'" %>
+                      :onchange=>"location.href='#{url_for(@link_params.merge(:with_subprojects=>(@with_subprojects ? 0 : 1)))}'" %>
     <%= l(:wt_with_subprojects) %>
   </label>
 <% end %>
