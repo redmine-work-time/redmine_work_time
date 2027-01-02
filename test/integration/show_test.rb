@@ -25,6 +25,21 @@ class WorkTimeShowTest < Redmine::IntegrationTest
     assert_select 'a.wt_iss_link[data-issue="5"]'
   end
 
+  test "GET /work_time/show/:id with another month should not show time entries of 2007-03" do
+    get '/work_time/show/1', params: {year: 2007, month: 4, day: 1, user: 2}
+    assert_response :success
+    assert_select 'a.wt_iss_link[data-issue="1"]', 0
+    assert_select 'a.wt_iss_link[data-issue="5"]', 0
+  end
+
+  test "GET /work_time/show/:id with day should show time entries of the day only in the day table" do
+    # Issue 1 has a time entry on 2007-03-23, not on 2007-03-20.
+    get '/work_time/show/1', params: {year: 2007, month: 3, day: 20, user: 2}
+    assert_response :success
+    assert_select '#time_input_table a.wt_iss_link[data-issue="1"]', 0
+    assert_select '#time_input_table a.wt_iss_link[data-issue="5"]'
+  end
+
   test "GET /work_time/show/:id with prj should show time entries of the project only" do
     get '/work_time/show/1', params: {year: 2007, month: 3, day: 23, user: 2, prj: 1}
     assert_response :success
