@@ -610,6 +610,7 @@ private
     if @restrict_project && @with_subprojects
       @restrict_project_ids = Project.find(@restrict_project).self_and_descendants.pluck(:id)
     end
+    @restrict_project_condition = @restrict_project ? {:project_id => @restrict_project_ids} : {}
 
     @first_date = Date.new(@display_year, @display_month, @account_start_day)
     @last_date = (@first_date >> 1) - 1
@@ -1127,6 +1128,8 @@ private
     #当月の時間記録を抽出
     TimeEntry.
         where(["spent_on>=:t1 and spent_on<=:t2 and hours>0",{:t1 => @first_date, :t2 => @last_date}]).
+        joins(:issue).
+        where(@restrict_project ? {:issues => @restrict_project_condition} : {}).
         all.
         each do |time_entry|
       iid = time_entry.issue_id
@@ -1139,8 +1142,6 @@ private
       issue = Issue.find_by_id(iid)
       next if issue.nil? # チケットが削除されていたらパス
       pid = issue.project_id
-      # プロジェクト限定の対象でなければパス
-      next if @restrict_project && !@restrict_project_ids.include?(pid)
 
       @total_cost += cost
       @member_cost[uid] += cost
@@ -1275,9 +1276,9 @@ private
         includes(:issue).
         where(["user_id=:uid and spent_on>=:day1 and spent_on<=:day2",
                {:uid => @this_uid, :day1 => @first_date, :day2 => @last_date}]).
+        where(@restrict_project_condition).
         all
     hours.each do |hour|
-      next if @restrict_project && !@restrict_project_ids.include?(hour.project.id)
       work_time = hour.hours
       if hour.issue && hour.issue.visible? then
         # 表示項目に工数のプロジェクトがあるかチェック→なければ項目追加
@@ -1334,13 +1335,15 @@ private
     next_date = @this_date+1
     t1 = Time.local(@this_date.year, @this_date.month, @this_date.day)
     t2 = Time.local(next_date.year, next_date.month, next_date.day)
-    issues = Issue.where(["(author_id = :u and created_on >= :t1 and created_on < :t2) or "+
-                              "id in (select journalized_id from journals where journalized_type = 'Issue' and "+
-                              "user_id = :u and created_on >= :t1 and created_on < :t2 group by journalized_id)",
-                          {:u => @this_user, :t1 => t1, :t2 => t2}]).all
+    issues = Issue.
+        where(["(author_id = :u and created_on >= :t1 and created_on < :t2) or "+
+               "id in (select journalized_id from journals where journalized_type = 'Issue' and "+
+               "user_id = :u and created_on >= :t1 and created_on < :t2 group by journalized_id)",
+               {:u => @this_user, :t1 => t1, :t2 => t2}]).
+        where(@restrict_project_condition).
+        all
 
     issues.each do |issue|
-      next if @restrict_project && !@restrict_project_ids.include?(issue.project.id)
       next if !@this_user.allowed_to?(:log_time, issue.project)
       next if !issue.visible?
       prj_pack = make_pack_prj(@day_pack, issue.project)
@@ -1359,9 +1362,9 @@ private
                    issues.start_date < :t2 and
                    ist.is_closed = :closed
                 )", {:u => @this_uid, :t2 => t2, :closed => false}]).
+        where(@restrict_project_condition).
         all
     issues.each do |issue|
-      next if @restrict_project && !@restrict_project_ids.include?(issue.project.id)
       next if !@this_user.allowed_to?(:log_time, issue.project)
       next if !issue.visible?
       prj_pack = make_pack_prj(@day_pack, issue.project)
