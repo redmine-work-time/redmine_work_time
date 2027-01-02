@@ -1,3 +1,5 @@
+require 'csv'
+
 class WorkTimeController < ApplicationController
   #  before_filter :find_project, :authorize
   accept_api_auth :relay_total
@@ -62,7 +64,7 @@ class WorkTimeController < ApplicationController
     prepare_values
     make_pack
 
-    csv_data = %Q|"user","date","project","ticket","spent time"\n|
+    csv_data = CSV.generate_line(["user", "date", "project", "ticket", "spent time"])
 
     (@first_date..@last_date).each do |date|
       @month_pack[:odr_prjs].each do |prj_pack|
@@ -71,12 +73,12 @@ class WorkTimeController < ApplicationController
           next if issue_pack[:count_hours] == 0
           issue = issue_pack[:issue]
           if issue_pack[:total_by_day][date] then
-            csv_data << %Q|"#{escape_csv(@this_user)}","#{date}","#{escape_csv(issue.project)}","##{issue.id} #{escape_csv(issue.subject)}",#{format_csv_hours(issue_pack[:total_by_day][date])}\n|
+            csv_data << CSV.generate_line([@this_user, date, issue.project, "##{issue.id} #{issue.subject}", format_csv_hours(issue_pack[:total_by_day][date])])
           end
         end
       end
       if @month_pack[:other_by_day].has_key?(date) then
-        csv_data << %Q|"#{escape_csv(@this_user)}","#{date}","PRIVATE","PRIVATE",#{format_csv_hours(@month_pack[:other_by_day][date])}\n|
+        csv_data << CSV.generate_line([@this_user, date, "PRIVATE", "PRIVATE", format_csv_hours(@month_pack[:other_by_day][date])])
       end
     end
     send_data Redmine::CodesetUtil.from_utf8(csv_data, l(:general_csv_encoding)), :type=>"text/csv", :filename=>"member_monthly.csv"
@@ -90,11 +92,7 @@ class WorkTimeController < ApplicationController
     prepare_values
     make_pack
 
-    csv_data = %Q|""|
-    (@first_date..@last_date).each do |date|
-      csv_data << %Q|,"#{date}"|
-    end
-    csv_data << "\n"
+    csv_data = CSV.generate_line(["", *(@first_date..@last_date)])
     
     @month_pack[:odr_prjs].each do |prj_pack|
       next if prj_pack[:count_issues] == 0
@@ -102,17 +100,17 @@ class WorkTimeController < ApplicationController
         next if issue_pack[:count_hours] == 0
         issue = issue_pack[:issue]
         
-        csv_data << %Q|"##{issue.id} #{escape_csv(issue.subject)}"|
-        
+        row = ["##{issue.id} #{issue.subject}"]
+
         (@first_date..@last_date).each do |date|
           if issue_pack[:total_by_day].has_key?(date) then
-            csv_data << %Q|,"#{format_csv_hours(issue_pack[:total_by_day][date])}"|
+            row << format_csv_hours(issue_pack[:total_by_day][date])
           else
-            csv_data << %Q|,""|
+            row << ""
           end
         end
-        
-        csv_data << "\n"
+
+        csv_data << CSV.generate_line(row)
       end
     end
 
@@ -142,7 +140,7 @@ class WorkTimeController < ApplicationController
     member_add_del_check
     calc_total
     
-    csv_data = %Q|"user","relayed project","relayed ticket","project","ticket","spent time"\n|
+    csv_data = CSV.generate_line(["user", "relayed project", "relayed ticket", "project", "ticket", "spent time"])
     #-------------------------------------- メンバーのループ
     @members.each do |mem_info|
       user = mem_info[1]
@@ -176,12 +174,11 @@ class WorkTimeController < ApplicationController
           parent_issue = Issue.find_by_id(@issue_parent[issue_id])
           next if parent_issue.nil? # チケットが削除されていたらパス
 
-          csv_data << %Q|"#{escape_csv(user)}","#{escape_csv(parent_issue.project)}","##{parent_issue.id} #{escape_csv(parent_issue.subject)}",|
-          csv_data << %Q|"#{escape_csv(prj)}","##{issue.id} #{escape_csv(issue.subject)}",#{format_csv_hours(@issue_cost[issue_id][user.id])}\n|
+          csv_data << CSV.generate_line([user, parent_issue.project, "##{parent_issue.id} #{parent_issue.subject}", prj, "##{issue.id} #{issue.subject}", format_csv_hours(@issue_cost[issue_id][user.id])])
         end
       end
       if @issue_cost.has_key?(-1) && @issue_cost[-1].has_key?(user.id) then
-        csv_data << %Q|"#{escape_csv(user)}","private","private","private","private",#{format_csv_hours(@issue_cost[-1][user.id])}\n|
+        csv_data << CSV.generate_line([user, "private", "private", "private", "private", format_csv_hours(@issue_cost[-1][user.id])])
       end
     end
     send_data Redmine::CodesetUtil.from_utf8(csv_data, l(:general_csv_encoding)), :type=>"text/csv", :filename=>"monthly_report_raw.csv"
@@ -197,7 +194,7 @@ class WorkTimeController < ApplicationController
     member_add_del_check
     calc_total
 
-    csv_data = %Q|"user","relayed project","relayed ticket","project","ticket","activity","spent time"\n|
+    csv_data = CSV.generate_line(["user", "relayed project", "relayed ticket", "project", "ticket", "activity", "spent time"])
     @issue_act_cost.each do |issue_id, user_act_cost|
       if issue_id >0
         issue = Issue.find_by_id(issue_id)
@@ -213,13 +210,9 @@ class WorkTimeController < ApplicationController
           act_cost.each do |act_id, cost|
             act = TimeEntryActivity.find_by_id(act_id)
             unless act.nil?
-              csv_data << %Q|"#{escape_csv(user)}","#{escape_csv(parent_issue.project)}","##{parent_issue.id} #{escape_csv(parent_issue.subject)}",|
-              csv_data << %Q|"#{escape_csv(prj)}","##{issue.id} #{escape_csv(issue.subject)}","#{escape_csv(act.name)}",|
-              csv_data << %Q|#{format_csv_hours(cost)}\n|
+              csv_data << CSV.generate_line([user, parent_issue.project, "##{parent_issue.id} #{parent_issue.subject}", prj, "##{issue.id} #{issue.subject}", act.name, format_csv_hours(cost)])
             else # can not find activity
-              csv_data << %Q|"#{escape_csv(user)}","#{escape_csv(parent_issue.project)}","##{parent_issue.id} #{escape_csv(parent_issue.subject)}",|
-              csv_data << %Q|"#{escape_csv(prj)}","##{issue.id} #{escape_csv(issue.subject)}","nil",|
-              csv_data << %Q|#{format_csv_hours(cost)}\n|
+              csv_data << CSV.generate_line([user, parent_issue.project, "##{parent_issue.id} #{parent_issue.subject}", prj, "##{issue.id} #{issue.subject}", "nil", format_csv_hours(cost)])
             end
           end
         end
@@ -227,8 +220,7 @@ class WorkTimeController < ApplicationController
         user_act_cost.each do |user_id, act_cost|
           user = User.find_by_id(user_id)
           act_cost.each do |act_id, cost|
-            csv_data << %Q|"#{escape_csv(user)}","private","private","private","private","private",|
-            csv_data << %Q|#{format_csv_hours(cost)}\n|
+            csv_data << CSV.generate_line([user, "private", "private", "private", "private", "private", format_csv_hours(cost)])
           end
         end
       end
@@ -277,7 +269,7 @@ class WorkTimeController < ApplicationController
     member_add_del_check
     calc_total
     
-    csv_data = %Q|"user","project","ticket","spent time"\n|
+    csv_data = CSV.generate_line(["user", "project", "ticket", "spent time"])
     #-------------------------------------- メンバーのループ
     @members.each do |mem_info|
       user = mem_info[1]
@@ -308,11 +300,11 @@ class WorkTimeController < ApplicationController
           next if issue.nil? # チケットが削除されていたらパス
           next if issue.project_id != dsp_prj # このプロジェクトに表示するチケットでない場合はパス
 
-          csv_data << %Q|"#{escape_csv(user)}","#{escape_csv(prj)}","##{issue.id} #{escape_csv(issue.subject)}",#{format_csv_hours(@r_issue_cost[issue_id][user.id])}\n|
+          csv_data << CSV.generate_line([user, prj, "##{issue.id} #{issue.subject}", format_csv_hours(@r_issue_cost[issue_id][user.id])])
         end
       end
       if @r_issue_cost.has_key?(-1) && @r_issue_cost[-1].has_key?(user.id) then
-        csv_data << %Q|"#{escape_csv(user)}","private","private",#{format_csv_hours(@r_issue_cost[-1][user.id])}\n|
+        csv_data << CSV.generate_line([user, "private", "private", format_csv_hours(@r_issue_cost[-1][user.id])])
       end
     end
     send_data Redmine::CodesetUtil.from_utf8(csv_data, l(:general_csv_encoding)), :type=>"text/csv", :filename=>"monthly_report.csv"
@@ -328,7 +320,7 @@ class WorkTimeController < ApplicationController
     member_add_del_check
     calc_total
 
-    csv_data = %Q|"user","project","ticket","activity","spent time"\n|
+    csv_data = CSV.generate_line(["user", "project", "ticket", "activity", "spent time"])
     @r_issue_act_cost.each do |issue_id, user_act_cost|
       if issue_id >0
         issue = Issue.find_by_id(issue_id)
@@ -340,11 +332,9 @@ class WorkTimeController < ApplicationController
           act_cost.each do |act_id, cost|
             act = TimeEntryActivity.find_by_id(act_id)
             unless act.nil?
-              csv_data << %Q|"#{escape_csv(user)}","#{escape_csv(prj)}","##{issue.id} #{escape_csv(issue.subject)}",|
-              csv_data << %Q|"#{escape_csv(act.name)}",#{format_csv_hours(cost)}\n|
+              csv_data << CSV.generate_line([user, prj, "##{issue.id} #{issue.subject}", act.name, format_csv_hours(cost)])
             else # can not find activity
-              csv_data << %Q|"#{escape_csv(user)}","#{escape_csv(prj)}","##{issue.id} #{escape_csv(issue.subject)}",|
-              csv_data << %Q|"nil",#{format_csv_hours(cost)}\n|
+              csv_data << CSV.generate_line([user, prj, "##{issue.id} #{issue.subject}", "nil", format_csv_hours(cost)])
             end
           end
         end
@@ -352,8 +342,7 @@ class WorkTimeController < ApplicationController
         user_act_cost.each do |user_id, act_cost|
           user = User.find_by_id(user_id)
           act_cost.each do |act_id, cost|
-            csv_data << %Q|"#{escape_csv(user)}","private","private",|
-            csv_data << %Q|"private",#{format_csv_hours(cost)}\n|
+            csv_data << CSV.generate_line([user, "private", "private", "private", format_csv_hours(cost)])
           end
         end
       end
@@ -1482,11 +1471,6 @@ private
   # Avoids using the Rational#to_s conversion.
   def format_csv_hours(hours)
     '%.2f' % hours
-  end
-
-  # Double the double quotes in a value of a quoted CSV field.
-  def escape_csv(value)
-    value.to_s.gsub('"', '""')
   end
 
 end

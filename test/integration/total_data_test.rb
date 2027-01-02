@@ -22,9 +22,9 @@ class WorkTimeTotalDataTest < Redmine::IntegrationTest
     get '/work_time/total_data/1', params: {year: 2007, month: 3, day: 1}
     assert_response :success
     assert_equal <<-CSV, response.body
-"user","relayed project","relayed ticket","project","ticket","spent time"
-"John Smith","eCookbook","#1 Cannot print recipes","eCookbook","#1 Cannot print recipes",4.25
-"John Smith","eCookbook Subproject 1","#5 Subproject issue","eCookbook Subproject 1","#5 Subproject issue",1.50
+user,relayed project,relayed ticket,project,ticket,spent time
+John Smith,eCookbook,#1 Cannot print recipes,eCookbook,#1 Cannot print recipes,4.25
+John Smith,eCookbook Subproject 1,#5 Subproject issue,eCookbook Subproject 1,#5 Subproject issue,1.50
     CSV
   end
 
@@ -33,8 +33,20 @@ class WorkTimeTotalDataTest < Redmine::IntegrationTest
     get '/work_time/total_data/1', params: {year: 2007, month: 3, day: 1, prj: 1}
     assert_response :success
     assert_equal <<-CSV, response.body
-"user","relayed project","relayed ticket","project","ticket","spent time"
-"John Smith","eCookbook","#1 Cannot print recipes","eCookbook","#1 Cannot print recipes",4.25
+user,relayed project,relayed ticket,project,ticket,spent time
+John Smith,eCookbook,#1 Cannot print recipes,eCookbook,#1 Cannot print recipes,4.25
+    CSV
+  end
+
+  test "GET /work_time/total_data/:id should escape double quotes" do
+    User.find(2).update_columns(firstname: 'John "JS"')
+    Project.find(1).update_columns(name: 'The "Cookbook"')
+    Issue.find(1).update_columns(subject: 'Cannot print "recipes", again')
+    get '/work_time/total_data/1', params: {year: 2007, month: 3, day: 1, prj: 1}
+    assert_response :success
+    assert_equal <<-CSV, response.body
+user,relayed project,relayed ticket,project,ticket,spent time
+"John ""JS"" Smith","The ""Cookbook""","#1 Cannot print ""recipes"", again","The ""Cookbook""","#1 Cannot print ""recipes"", again",4.25
     CSV
   end
 end
